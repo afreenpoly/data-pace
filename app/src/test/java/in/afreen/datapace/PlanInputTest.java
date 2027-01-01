@@ -3,6 +3,7 @@ package in.afreen.datapace;
 import static org.junit.Assert.*;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import org.junit.Test;
 
@@ -10,6 +11,29 @@ public class PlanInputTest {
     private static final LocalDateTime START = LocalDateTime.of(2027, 1, 1, 12, 30);
     private static final Instant NOW = Instant.parse("2027-01-11T10:00:00Z");
     private static final Plan SAVED = new Plan(7000, 84, START).withBalance(5600, NOW, 654321);
+
+    @Test public void selectedEndDateIncludesBothDatesAndSurvivesSaving() {
+        LocalDate start = START.toLocalDate();
+        assertEquals(1, PlanInput.validityDays(start, start));
+        assertEquals(3, PlanInput.validityDays(LocalDate.of(2028, 2, 28), LocalDate.of(2028, 3, 1)));
+        LocalDate end = LocalDate.of(2027, 3, 25);
+        String days = String.valueOf(PlanInput.validityDays(start, end));
+        assertEquals("84", days);
+        assertEquals(end, PlanInput.endDate(start, days));
+        for (boolean daily : new boolean[]{false, true}) {
+            Plan plan = PlanInput.parse("7", days, START, daily, "", NOW, null, false);
+            assertEquals(end, Plan.decode(plan.encode()).endDate());
+        }
+    }
+
+    @Test public void endDateRespectsValidityLimits() {
+        LocalDate start = START.toLocalDate();
+        for (String days : new String[]{"", "0", "3651", "10000"})
+            assertNull(PlanInput.endDate(start, days));
+        assertEquals(3650, PlanInput.validityDays(start, PlanInput.endDate(start, "3650")));
+        assertThrows(IllegalArgumentException.class, () -> PlanInput.validityDays(start, start.minusDays(1)));
+        assertThrows(IllegalArgumentException.class, () -> PlanInput.validityDays(start, start.plusDays(3650)));
+    }
 
     @Test public void currentBalanceKeepsRechargeAndExpiry() {
         Plan plan = PlanInput.parse("7", "84", START, false, "5.6", NOW, null, false);

@@ -8,9 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.Shader;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.SizeF;
@@ -105,10 +103,13 @@ public final class PaceWidget extends AppWidgetProvider {
         // One UI's grid and display zoom determine the usable width, not just cell count.
         manager.updateAppWidget(ids, new RemoteViews(Map.of(
                 new SizeF(92, 42), sized(base, 42, 0),
-                new SizeF(110, 42), sized(base, 42, 30),
-                new SizeF(116, 50), sized(base, 50, 36),
+                new SizeF(110, 42), sized(base, 42, 28),
+                new SizeF(116, 50), sized(base, 50, 32),
+                new SizeF(116, 58), sized(base, 58, 34),
                 new SizeF(140, 56), sized(base, 56, 42),
-                new SizeF(166, 62), sized(base, 62, 48))));
+                new SizeF(140, 64), sized(base, 64, 44),
+                new SizeF(166, 62), sized(base, 62, 46),
+                new SizeF(166, 68), sized(base, 68, 48))));
     }
 
     private static RemoteViews sized(RemoteViews source, int height, int diameter) {
@@ -132,8 +133,7 @@ public final class PaceWidget extends AppWidgetProvider {
         paint.setStrokeWidth(8);
         paint.setColor(context.getColor(budget.overToday() ? R.color.widget_warning : R.color.widget_track));
         canvas.drawCircle(18, 18, 14, paint);
-        paint.setShader(new LinearGradient(0, 0, 0, 36, context.getColor(R.color.widget_blue),
-                context.getColor(R.color.widget_cyan), Shader.TileMode.CLAMP));
+        paint.setColor(context.getColor(R.color.widget_blue));
         canvas.drawArc(4, 4, 32, 32, -90, (float) (360 * budget.remainingFraction()), false, paint);
         return image;
     }

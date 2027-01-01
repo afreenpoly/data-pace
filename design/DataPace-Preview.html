@@ -98,8 +98,9 @@ h1{margin:0;margin-right:auto;font-weight:700;font-size:5.85cqw;letter-spacing:-
 .wall>svg{width:100%;height:100%;position:absolute;z-index:-1;inset:0}
 .widget{container-type:inline-size;display:block;width:60%;border-radius:999px;background:rgb(0 0 0 / var(--opacity,1));color:white;font-family:Roboto,"Segoe UI",Arial,sans-serif;font-weight:normal;text-align:left;text-shadow:0 1px 3px #000b}
 .widget:focus-visible{outline-color:white}
-.widget-content{display:flex;align-items:center;justify-content:space-between;gap:3cqw;padding:5cqw 5cqw 5cqw 11cqw}
-.widget-ring{width:29cqw;transform:rotate(-90deg)}
+.widget-content{display:flex;align-items:center;justify-content:center;gap:4.6cqw;padding:6.6cqw 6.6cqw 6.6cqw 11.8cqw}
+.widget-content>span{flex:1;text-align:center}
+.widget-ring{width:29cqw;flex:none;transform:rotate(-90deg)}
 .widget small{font-size:7cqw;font-weight:500;display:block;color:#c8c9d0;white-space:nowrap;margin-bottom:1cqw}
 .widget strong{font-size:10.35cqw;display:block;font-variant-numeric:tabular-nums;letter-spacing:-.4cqw;white-space:nowrap}
 .over .widget small{color:#ffbc70}
@@ -213,6 +214,7 @@ h1{margin:0;margin-right:auto;font-weight:700;font-size:5.85cqw;letter-spacing:-
      <label>Validity (days)<input type="number" required step="1" min="1" max="3650" id="edit-days" inputmode="numeric"></label>
      <label>Recharge date<input type="date" required min="1900-01-01" max="9990-12-31" id="edit-date"></label>
      <label>Recharge time (IST)<input type="time" required id="edit-time"></label>
+     <label>End date<input type="date" required id="edit-end"></label>
      <label>Data left now (GB) · Optional<input type="number" step=".001" min="0" id="edit-balance" inputmode="decimal" placeholder="e.g. 5.6"></label>
      <p id="plan-hint"></p>
      <button class="primary" type="submit">Save plan</button>
@@ -254,9 +256,8 @@ h1{margin:0;margin-right:auto;font-weight:700;font-size:5.85cqw;letter-spacing:-
     <button class="widget" id="widget" title="Open Data Pace">
      <span class="widget-content"><span><small class="reading-name-widget">Left today</small><strong id="widget-amount">33.33 MB</strong></span>
       <svg class="widget-ring" viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke-width="8">
-       <defs><linearGradient id="ring-fill" x1="1" x2="0"><stop stop-color="#387bff"/><stop offset="1" stop-color="#26deff"/></linearGradient></defs>
        <circle id="ring-track" cx="18" cy="18" r="14" stroke="#81899a"/>
-       <circle id="ring-remaining" cx="18" cy="18" r="14" stroke="url(#ring-fill)" pathLength="100"/>
+       <circle id="ring-remaining" cx="18" cy="18" r="14" stroke="#387bff" pathLength="100"/>
       </svg>
      </span>
     </button>
@@ -406,7 +407,18 @@ $('widget').onclick=()=>{
  $('screen').focus({preventScroll:true});$('screen').scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});animate($('screen'),'highlight');
 };
 let previousFocus,editDaily;
-function previewPlan(){
+function previewPlan(event){
+ const date=$('edit-date'),duration=$('edit-days'),end=$('edit-end');
+ const dayMs=86400000;
+ if(date.validity.valid){
+  end.min=date.value;
+  end.max=new Date(date.valueAsNumber+(duration.max-1)*dayMs).toISOString().slice(0,10);
+  if(event?.target===end){
+   duration.value=end.validity.valid?1+(end.valueAsNumber-date.valueAsNumber)/dayMs:'';
+  }else if(!event||event.target===date||event.target===duration){
+   end.valueAsNumber=duration.validity.valid?date.valueAsNumber+(duration.value-1)*dayMs:NaN;
+  }
+ }
  const total=Math.round(1000*$('edit-total').value),days=+$('edit-days').value,start=$('edit-date').value;
  $('edit-balance').max=total/1000;
  all('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.mode==='daily')===editDaily));

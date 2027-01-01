@@ -10,6 +10,7 @@ import java.util.Objects;
 /** A prepaid plan counts calendar dates in India, even when the phone travels. */
 final class Plan {
     static final ZoneId ZONE = ZoneId.of("Asia/Kolkata");
+    static final int MAX_DAYS = 3650;
     // For daily plans the quota applies to each calendar day independently.
     final long totalMb;
     final int days;
@@ -29,7 +30,7 @@ final class Plan {
 
     private Plan(long totalMb, int days, LocalDateTime start, boolean daily,
                  Instant balanceAt, long balanceMb, long counterBytes) {
-        if (totalMb < 1 || totalMb > 1_000_000 || days < 1 || days > 3650)
+        if (totalMb < 1 || totalMb > 1_000_000 || days < 1 || days > MAX_DAYS)
             throw new IllegalArgumentException("Invalid quota or duration");
         this.totalMb = totalMb;
         this.days = days;

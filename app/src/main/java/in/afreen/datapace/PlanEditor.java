@@ -23,6 +23,7 @@ import android.widget.TextView;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
@@ -33,7 +34,7 @@ final class PlanEditor {
     private final Ui u;
     private final Dialog dialog;
     private final EditText total, days, left;
-    private final TextView save, preview, date, time, wholePlan, perDay, quotaLabel, balanceHint;
+    private final TextView save, preview, date, time, endDate, wholePlan, perDay, quotaLabel, balanceHint;
     private final CheckBox keep;
     private final Plan original;
     private boolean daily;
@@ -89,6 +90,8 @@ final class PlanEditor {
         when.addView(new View(host),u.dp(8),1);
         when.addView(time,WRAP_CONTENT,WRAP_CONTENT);
         u.add(form,when,8);
+        endDate = u.button("",false,this::chooseEndDate);
+        u.add(form,endDate,8);
         left = input(form,u.text("Data left now (GB) · Optional",14,u.ink,550),balance,true);
         balanceHint = u.text("",13,u.muted,400);
         u.add(form,balanceHint,6);
@@ -197,6 +200,9 @@ final class PlanEditor {
     private void refresh() {
         date.setText(MainActivity.DATE.format(start));
         time.setText(clock.format(DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)));
+        LocalDate last = PlanInput.endDate(start,days.getText().toString());
+        endDate.setText(last == null ? host.getString(R.string.choose_end_date)
+                : host.getString(R.string.plan_end_date,MainActivity.DATE.format(last)));
         boolean canKeep = PlanInput.canKeep(original,start.atTime(clock),daily,Instant.now());
         boolean updating = left.length() != 0;
         keep.setVisibility(canKeep && !updating ? View.VISIBLE : View.GONE);
@@ -224,6 +230,20 @@ final class PlanEditor {
             start = LocalDate.of(year,month+1,day);
             refresh();
         },start.getYear(),start.getMonthValue()-1,start.getDayOfMonth()).show();
+    }
+    private void chooseEndDate() {
+        LocalDate last = PlanInput.endDate(start,days.getText().toString());
+        if (last == null) last = start;
+        DatePickerDialog picker = new DatePickerDialog(host,(view,year,month,day) -> {
+            int count = PlanInput.validityDays(start,LocalDate.of(year,month+1,day));
+            days.setText(String.valueOf(count));
+        },last.getYear(),last.getMonthValue()-1,last.getDayOfMonth());
+        // DatePicker interprets bounds in the device zone, even when travelling outside India.
+        ZoneId zone = ZoneId.systemDefault();
+        picker.getDatePicker().setMinDate(start.atStartOfDay(zone).toInstant().toEpochMilli());
+        picker.getDatePicker().setMaxDate(start.plusDays(Plan.MAX_DAYS-1L)
+                .atStartOfDay(zone).toInstant().toEpochMilli());
+        picker.show();
     }
     private void chooseTime() {
         new TimePickerDialog(host,(picker,h,m) -> {

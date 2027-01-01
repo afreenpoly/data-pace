@@ -1,14 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="36dp" android:height="36dp"
     android:viewportWidth="36" android:viewportHeight="36">
     <path android:pathData="M18,4 A14,14 0,1 1,18 32 A14,14 0,1 1,18 4 Z"
         android:strokeColor="@color/widget_track" android:strokeWidth="8" />
-    <path android:pathData="M18,4 A14,14 0,1 1,7.21 26.92" android:strokeWidth="8">
-        <aapt:attr name="android:strokeColor">
-            <gradient android:startY="0" android:endY="36"
-                android:startColor="@color/widget_blue" android:endColor="@color/widget_cyan" />
-        </aapt:attr>
-    </path>
+    <path android:pathData="M18,4 A14,14 0,1 1,7.21 26.92"
+        android:strokeColor="@color/widget_blue" android:strokeWidth="8" />
 </vector>

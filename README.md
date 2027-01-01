@@ -13,7 +13,7 @@ Open [the offline simulator](design/DataPace-Preview.html) in a browser. Change 
 ## Set up the Android app
 
 1. Open **Set up plan** or **Edit plan**. Choose **Total data** for a fixed pool or **Per day** for a daily allowance. Enter GB with up to three decimal places. For 1.5 GB each day, enter **1.5** under **Per day**.
-2. Enter the full validity in days and the original activation date and time in India, even for a recharge already in progress.
+2. Set the original recharge date and time in India, then choose **End date** or enter **Validity (days)**. Changing either updates the other. Both dates count, so a plan that ends on the recharge date lasts one day.
 3. If you know the current balance, fill in **Data left now (GB)**. For example, with 5.6 GB left on a 7 GB recharge, enter **7** under **Total GB** and **5.6** under **Data left now**. On a daily plan, enter only what remains today. Leave this field blank to use Android history.
 4. Save, then choose **Open usage settings → Data Pace** and allow Usage Access. Return to the app. Android handles this as special access. A managed device or system setting may restrict it.
 5. On the home screen, touch and hold an empty area, open **Widgets**, search for **Data Pace**, and add the 2×1 widget. The launcher controls the exact dimensions. Widen it if you prefer larger text.
