@@ -1,7 +1,0 @@
-<resources>
-    <color name="widget_surface">#192523</color>
-    <color name="widget_ink">#EEFAF5</color>
-    <color name="widget_mint">#66E1BB</color>
-    <color name="widget_track">#31433F</color>
-    <color name="widget_warning">#FFB562</color>
-</resources>

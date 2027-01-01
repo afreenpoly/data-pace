@@ -10,22 +10,36 @@ import java.util.Locale;
 final class Budget {
     static final long MB = 1_000_000L;
     final int daysLeft;
+    private final boolean daily;
     private final long openingBytes;
     private final long todayBytes;
 
+    // With a manual balance, the usage arguments count only bytes since that entry.
     Budget(Plan plan, Instant now, long usedBeforeTodayBytes, long usedTodayBytes) {
-        if (plan.stateAt(now) != State.READY || usedBeforeTodayBytes < 0 || usedTodayBytes < 0)
+        if (plan.stateAt(now) != State.READY || usedBeforeTodayBytes < 0 || usedTodayBytes < 0 ||
+                (plan.balanceAt != null && now.isBefore(plan.balanceAt)))
             throw new IllegalArgumentException("Expected an active plan and nonnegative usage");
         daysLeft = plan.daysLeft(now);
-        openingBytes = Math.max(0L, plan.totalMb * MB - usedBeforeTodayBytes);
-        todayBytes = usedTodayBytes;
+        daily = plan.daily;
+        if (daily) {
+            openingBytes = plan.totalMb * MB;
+            long alreadyUsed = plan.balanceToday(now) ? (plan.totalMb - plan.balanceMb) * MB : 0;
+            todayBytes = Math.addExact(alreadyUsed, usedTodayBytes);
+        } else {
+            long poolMb = plan.balanceAt == null ? plan.totalMb : plan.balanceMb;
+            openingBytes = Math.max(0L, poolMb * MB - usedBeforeTodayBytes);
+            todayBytes = usedTodayBytes;
+        }
     }
 
-    double dailyMb() { return (double) openingBytes / daysLeft / MB; }
+    double dailyMb() { return (double) openingBytes / (daily ? 1 : daysLeft) / MB; }
     double usedMb() { return (double) todayBytes / MB; }
     double leftTodayMb() { return dailyMb() - usedMb(); }
     double planLeftMb() { return (double) Math.max(0L, openingBytes - todayBytes) / MB; }
-    double tomorrowMb() { return daysLeft > 1 ? planLeftMb() / (daysLeft - 1) : 0; }
+    double tomorrowMb() {
+        if (daysLeft == 1) return 0;
+        return daily ? dailyMb() : planLeftMb() / (daysLeft - 1);
+    }
     boolean empty() { return todayBytes >= openingBytes; }
     boolean overToday() { return leftTodayMb() < 0; }
     String todayAmount() {

@@ -14,6 +14,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -31,21 +32,32 @@ final class PlanEditor {
     private final Activity host;
     private final Ui u;
     private final Dialog dialog;
-    private final EditText total, days;
-    private final TextView save, preview, date, time;
+    private final EditText total, days, left;
+    private final TextView save, preview, date, time, wholePlan, perDay, quotaLabel, balanceHint;
+    private final CheckBox keep;
+    private final Plan original;
+    private boolean daily;
+    private String otherQuota = "", otherBalance = "";
     private LocalDate start;
     private LocalTime clock;
 
     PlanEditor(Activity host, Ui u, Plan plan, Bundle restored, Runnable saved, Runnable closed) {
         this.host = host;
         this.u = u;
+        original = plan;
         boolean renew = plan != null && plan.stateAt(Instant.now()) == State.EXPIRED;
         start = plan == null || renew ? LocalDate.now(Plan.ZONE) : plan.start.toLocalDate();
         clock = plan == null || renew ? LocalTime.MIDNIGHT : plan.start.toLocalTime();
-        String mb = plan == null ? "6000" : String.valueOf(plan.totalMb);
+        daily = plan != null && plan.daily;
+        String gb = plan == null ? "" : PlanInput.gb(plan.totalMb);
+        String balance = "";
         String duration = plan == null ? "84" : String.valueOf(plan.days);
         if (restored != null) {
-            mb = restored.getString("total",mb);
+            daily = restored.getBoolean("daily",daily);
+            gb = restored.getString("quotaGb",gb);
+            balance = restored.getString("balance","");
+            otherQuota = restored.getString("otherQuota","");
+            otherBalance = restored.getString("otherBalance","");
             duration = restored.getString("duration",duration);
             clock = LocalTime.parse(restored.getString("clock",clock.toString()));
             start = LocalDate.parse(restored.getString("start",start.toString()));
@@ -60,15 +72,15 @@ final class PlanEditor {
         scroller.addView(form);
         dialog.setContentView(scroller);
         u.add(form,u.text(plan == null ? "Set up plan" : renew ? "New recharge" : "Edit plan",23,u.ink,650),0);
-        u.add(form,u.text("Airtel  ·  1 GB = 1,000 MB",14,u.muted,400),5);
-        total = input(form,"Total data (MB)",mb,7);
-        LinearLayout presets = u.row();
-        u.stretch(presets,u.button("6 GB",false,() -> total.setText(String.valueOf(6000))));
-        presets.addView(new View(host),u.dp(10),1);
-        u.stretch(presets,u.button("7 GB",false,() -> total.setText(String.valueOf(7000))));
-        u.add(form,presets,8);
-        u.add(form,u.text("Include bonus data only if it expires with your plan.",13,u.muted,400),8);
-        days = input(form,"Validity (days)",duration,4);
+        u.add(form,u.text("Vi  ·  1 GB = 1,000 MB",14,u.muted,400),5);
+        wholePlan = u.button("Total data",false,() -> switchMode(false));
+        perDay = u.button("Per day",false,() -> switchMode(true));
+        u.add(form,pair(wholePlan,perDay),16);
+        LinearLayout quota = u.column(), validity = u.column();
+        quotaLabel = u.text("",14,u.ink,550);
+        total = input(quota,quotaLabel,gb,true);
+        days = input(validity,u.text("Validity (days)",14,u.ink,550),duration,false);
+        u.add(form,pair(quota,validity),0);
         u.add(form,u.text("Recharge date and time (IST)",14,u.ink,550),16);
         LinearLayout when = u.row();
         date = u.button("",false,this::chooseDate);
@@ -77,11 +89,25 @@ final class PlanEditor {
         when.addView(new View(host),u.dp(8),1);
         when.addView(time,WRAP_CONTENT,WRAP_CONTENT);
         u.add(form,when,8);
+        left = input(form,u.text("Data left now (GB) · Optional",14,u.ink,550),balance,true);
+        balanceHint = u.text("",13,u.muted,400);
+        u.add(form,balanceHint,6);
+        keep = new CheckBox(host);
+        keep.setTextColor(u.ink);
+        keep.setTextSize(14);
+        keep.setMinHeight(u.dp(48));
+        keep.setChecked(restored == null || restored.getBoolean("keep",true));
+        if (plan != null && plan.balanceAt != null) {
+            String stamp = DateTimeFormatter.ofPattern("d MMM, HH:mm",Locale.ENGLISH)
+                    .withZone(Plan.ZONE).format(plan.balanceAt);
+            keep.setText(host.getString(R.string.plan_keep,PlanInput.gb(plan.balanceMb),stamp));
+        }
+        u.add(form,keep,4);
         preview = u.text("",14,u.accent,500);
         preview.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         u.add(form,preview,16);
         save = u.button("Save plan",true,() -> {
-            Plan candidate = parse();
+            Plan candidate = validate(Tracker.plan(host));
             if (candidate == null) return;
             Tracker.save(host,candidate);
             dismiss();
@@ -99,44 +125,99 @@ final class PlanEditor {
         };
         total.addTextChangedListener(update);
         days.addTextChangedListener(update);
+        left.addTextChangedListener(update);
+        keep.setOnCheckedChangeListener((button,checked) -> refresh());
+        showMode();
         refresh();
     }
 
-    private EditText input(LinearLayout form, String label, String value, int length) {
-        TextView name = u.text(label,14,u.ink,550);
+    private LinearLayout pair(View first, View second) {
+        LinearLayout row = u.row();
+        row.setGravity(Gravity.BOTTOM);
+        u.stretch(row,first);
+        row.addView(new View(host),u.dp(10),1);
+        u.stretch(row,second);
+        return row;
+    }
+
+    private void switchMode(boolean selected) {
+        if (daily == selected) return;
+        daily = selected;
+        String quota = total.getText().toString(), balance = left.getText().toString();
+        total.setText(otherQuota);
+        left.setText(otherBalance);
+        otherQuota = quota;
+        otherBalance = balance;
+        showMode();
+        refresh();
+    }
+
+    private void showMode() {
+        styleChoice(wholePlan,!daily);
+        styleChoice(perDay,daily);
+        quotaLabel.setText(daily ? "GB per day" : "Total GB");
+        total.setHint(daily ? "e.g. 1.5" : "e.g. 7");
+        left.setHint(daily ? "e.g. 0.8" : "e.g. 5.6");
+    }
+
+    private void styleChoice(TextView choice, boolean selected) {
+        choice.setSelected(selected);
+        choice.setTextColor(selected ? u.onAccent : u.accent);
+        u.clickable(choice,selected ? u.accent : u.tint,26,() -> switchMode(choice == perDay));
+    }
+
+    private EditText input(LinearLayout form, TextView name, String value, boolean decimal) {
         u.add(form,name,16);
         EditText field = new EditText(host);
         field.setId(View.generateViewId());
         name.setLabelFor(field.getId());
         field.setSingleLine();
-        field.setInputType(InputType.TYPE_CLASS_NUMBER);
+        field.setInputType(InputType.TYPE_CLASS_NUMBER | (decimal ? InputType.TYPE_NUMBER_FLAG_DECIMAL : 0));
         field.setSelectAllOnFocus(true);
         field.setMinHeight(u.dp(48));
         field.setTextColor(u.ink);
         field.setTextSize(18);
-        field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(length)});
+        field.setHintTextColor(u.muted);
+        field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(decimal ? 10 : 4)});
         field.setText(value);
         field.setBackground(u.shape(u.bg,14));
         field.setPadding(u.dp(14),u.dp(8),u.dp(14),u.dp(8));
         u.add(form,field,6);
         return field;
     }
-    private Plan parse() {
+    private Plan validate(Plan previous) {
         try {
-            return new Plan(Long.parseLong(total.getText().toString()),
-                    Integer.parseInt(days.getText().toString()),start.atTime(clock));
-        } catch (IllegalArgumentException badInput) { return null; }
+            return PlanInput.parse(total.getText().toString(),days.getText().toString(),
+                    start.atTime(clock),daily,left.getText().toString(),Instant.now(),previous,keep.isChecked());
+        } catch (IllegalArgumentException badInput) {
+            preview.setText(badInput.getMessage());
+            return null;
+        }
     }
     private void refresh() {
         date.setText(MainActivity.DATE.format(start));
         time.setText(clock.format(DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)));
-        Plan p = parse();
+        boolean canKeep = PlanInput.canKeep(original,start.atTime(clock),daily,Instant.now());
+        boolean updating = left.length() != 0;
+        keep.setVisibility(canKeep && !updating ? View.VISIBLE : View.GONE);
+        if (canKeep && !updating) {
+            balanceHint.setText(keep.isChecked() ? "Enter a new balance to replace the saved one."
+                    : "The saved balance will be cleared. Android usage will be used instead.");
+        } else {
+            balanceHint.setText(daily ? "Enter what’s left today. Your full limit resets at midnight IST."
+                    : "Already using this pack? Enter Vi’s balance to count only new usage from now.");
+        }
+        Plan p = validate(original);
         save.setEnabled(p != null);
         save.setAlpha(p == null ? .4f : 1);
-        preview.setTextColor(p == null ? u.amber : u.accent);
-        if (p == null) preview.setText(R.string.invalid_plan);
-        else preview.setText(host.getString(R.string.plan_summary, Budget.mb((double)p.totalMb / p.days),
-                MainActivity.DATE.format(p.endDate())));
+        preview.setTextColor(p != null ? u.accent : total.length() == 0 ? u.muted : u.amber);
+        if (p == null) return;
+        String end = MainActivity.DATE.format(p.endDate());
+        if (daily) preview.setText(host.getString(R.string.plan_daily_summary,PlanInput.gb(p.totalMb),end));
+        else if (updating) preview.setText(host.getString(R.string.plan_today_summary,
+                Budget.mb((double)p.balanceMb / p.daysLeft(p.balanceAt)),end));
+        else if (p.balanceAt != null) preview.setText(host.getString(R.string.plan_saved_summary,end));
+        else preview.setText(host.getString(R.string.plan_summary,Budget.mb((double)p.totalMb / p.days),end));
     }
     private void chooseDate() {
         new DatePickerDialog(host,(picker,year,month,day) -> {
@@ -152,7 +233,12 @@ final class PlanEditor {
     }
     void saveState(Bundle b) {
         b.putBoolean("editing",true);
-        b.putString("total",total.getText().toString());
+        b.putBoolean("daily",daily);
+        b.putBoolean("keep",keep.isChecked());
+        b.putString("quotaGb",total.getText().toString());
+        b.putString("balance",left.getText().toString());
+        b.putString("otherQuota",otherQuota);
+        b.putString("otherBalance",otherBalance);
         b.putString("duration",days.getText().toString());
         b.putString("start",start.toString());
         b.putString("clock",clock.toString());

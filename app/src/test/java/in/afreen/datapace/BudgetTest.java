@@ -1,7 +1,10 @@
 package in.afreen.datapace;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -33,6 +36,54 @@ public class BudgetTest {
         assertEquals(SECOND_DAY, plan.todayStart(SECOND_DAY.plusSeconds(3600)));
         assertEquals(7000, plan.totalMb);
         assertEquals(84, plan.days);
+    }
+
+    @Test public void oldSavedPoolAndNewDailyBalanceRoundTripWithoutChangingTheRecharge() {
+        Plan old = Plan.decode("7000|84|2027-01-01T10:30");
+        assertFalse(old.daily);
+        assertNull(old.balanceAt);
+        assertEquals(ACTIVATION, old.activation());
+        assertEquals(84, old.days);
+
+        Instant when = SECOND_DAY.plusMillis(1234);
+        Plan daily = Plan.decode(new Plan(1500, 84, START, true)
+                .withBalance(570, when, 123456789L).encode());
+        assertTrue(daily.daily);
+        assertEquals(1500, daily.totalMb);
+        assertEquals(old.start, daily.start);
+        assertEquals(old.endDate(), daily.endDate());
+        assertEquals(when, daily.balanceAt);
+        assertEquals(570, daily.balanceMb);
+        assertEquals(123456789L, daily.counterBytes);
+    }
+
+    @Test public void dailyPlanResetsAtMidnightRegardlessOfSavingsOrOveruse() {
+        Plan daily = new Plan(1000, 84, START, true);
+        Budget first = new Budget(daily, ACTIVATION, 0, 250 * MB);
+        assertEquals(1000, first.dailyMb(), EPS);
+        assertEquals(750, first.leftTodayMb(), EPS);
+        assertEquals(750, first.planLeftMb(), EPS);
+        assertEquals(.75, first.remainingFraction(), EPS);
+        assertEquals(1000, first.tomorrowMb(), EPS);
+        Budget over = new Budget(daily, SECOND_DAY.minusMillis(1), 0, 1100 * MB);
+        assertTrue(over.empty());
+        assertEquals(-100, over.leftTodayMb(), EPS);
+        assertEquals(1000, over.tomorrowMb(), EPS);
+        Budget tomorrow = new Budget(daily, SECOND_DAY, 1100 * MB, 0);
+        assertEquals(1000, tomorrow.leftTodayMb(), EPS);
+        assertEquals(0, new Budget(daily, EXPIRY.minusMillis(1), 0, 1).tomorrowMb(), EPS);
+    }
+
+    @Test public void manualBalanceMustBeWithinQuotaAndActiveDates() {
+        Plan plan = new Plan(6000, 84, START);
+        assertThrows(IllegalArgumentException.class, () -> plan.withBalance(-1, SECOND_DAY));
+        assertThrows(IllegalArgumentException.class, () -> plan.withBalance(6001, SECOND_DAY));
+        assertThrows(IllegalArgumentException.class, () -> plan.withBalance(10, ACTIVATION.minusMillis(1)));
+        assertThrows(IllegalArgumentException.class, () -> plan.withBalance(10, EXPIRY));
+        assertThrows(IllegalArgumentException.class, () -> plan.withBalance(10, ACTIVATION, -2));
+        assertThrows(IllegalArgumentException.class, () -> Plan.decode("6000|84|2027-01-01T10:30|other"));
+        assertThrows(IllegalArgumentException.class, () -> Plan.decode("6000|84|2027-01-01T10:30|pool|1"));
+        assertTrue(new Budget(plan.withBalance(0, SECOND_DAY), SECOND_DAY, 0, 0).empty());
     }
 
     @Test public void sixGigabytesUsesDecimalUnitsAndIncludesToday() {

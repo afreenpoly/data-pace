@@ -31,7 +31,7 @@ final class Tracker {
         catch (RuntimeException corrupt) { return null; }
     }
 
-    static void save(Context context, Plan plan) {
+    static synchronized void save(Context context, Plan plan) {
         prefs(context).edit().putString("plan", plan.encode()).apply();
     }
 
@@ -41,6 +41,14 @@ final class Tracker {
             Plan saved = plan(app);
             Reading response = Reading.read(saved, Instant.now(), () -> allowed(app),
                     (start, end) -> bytes(app, start, end));
+            // The first successful read after entering a balance pins the Android
+            // counter. Never overwrite a newer edit made while the query ran.
+            if (response.state == State.READY && response.plan != saved) {
+                synchronized (Tracker.class) {
+                    if (saved.encode().equals(prefs(app).getString("plan", null)))
+                        save(app, response.plan);
+                }
+            }
             MAIN.post(() -> callback.accept(response));
         });
     }

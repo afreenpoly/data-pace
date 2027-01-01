@@ -8,7 +8,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Shader;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.SizeF;
@@ -68,14 +70,15 @@ public final class PaceWidget extends AppWidgetProvider {
         String label = context.getString(R.string.widget_data);
         String value;
         boolean warning = false;
-        Bitmap fill = null;
+        RemoteViews base = new RemoteViews(context.getPackageName(), R.layout.widget_pace);
         if (reading.state == State.READY) {
             Budget budget = reading.budget;
             warning = budget.empty() || budget.overToday();
-            label = context.getString(R.string.widget_label_time,
-                    context.getString(titleFor(budget)), reading.time);
-            value = budget.todayAmount() + " MB";
-            fill = arc(budget.remainingFraction());
+            label = context.getString(titleFor(budget));
+            double amount = Math.abs(budget.leftTodayMb());
+            value = amount >= 1000 ? Budget.data(amount)
+                    : context.getString(R.string.widget_amount, budget.todayAmount());
+            base.setImageViewBitmap(R.id.widget_gauge, ring(context, budget));
         } else {
             int action = switch (reading.state) {
                 case NO_PLAN -> R.string.widget_no_plan;
@@ -87,45 +90,51 @@ public final class PaceWidget extends AppWidgetProvider {
             value = context.getString(action);
         }
 
-        RemoteViews base = new RemoteViews(context.getPackageName(), R.layout.widget_pace);
+        String spokenLabel = reading.state == State.READY
+                ? context.getString(R.string.widget_label_time, label, reading.time) : label;
         base.setOnClickPendingIntent(android.R.id.background, open);
         base.setContentDescription(android.R.id.background,
-                context.getString(R.string.widget_accessibility, label, value));
+                context.getString(R.string.widget_accessibility, spokenLabel, value));
         base.setTextViewText(R.id.widget_label, label);
         base.setTextViewText(R.id.widget_value, value);
-        // Resolve these colors in the launcher, so a theme change also recolors cached views.
-        base.setColor(R.id.widget_label, "setTextColor",
-                warning ? R.color.widget_warning : R.color.widget_mint);
-        base.setColor(R.id.widget_value, "setTextColor",
-                warning ? R.color.widget_warning : R.color.widget_ink);
-        base.setImageViewBitmap(R.id.widget_gauge, fill);
+        base.setTextColor(R.id.widget_label, context.getColor(
+                warning ? R.color.widget_warning : R.color.widget_label));
+        base.setInt(R.id.widget_surface, "setImageAlpha", WidgetAppearance.backgroundAlpha(context));
+        base.setViewVisibility(R.id.widget_gauge, reading.state == State.READY ? View.VISIBLE : View.GONE);
 
         // One UI's grid and display zoom determine the usable width, not just cell count.
-        RemoteViews narrow = new RemoteViews(base);
-        narrow.setViewVisibility(R.id.widget_gauge, View.GONE);
-        base.setViewVisibility(R.id.widget_gauge, View.VISIBLE);
-        RemoteViews wide = new RemoteViews(base);
-        base.setViewLayoutWidth(R.id.widget_gauge, 28, TypedValue.COMPLEX_UNIT_DIP);
-        base.setViewLayoutHeight(R.id.widget_gauge, 28, TypedValue.COMPLEX_UNIT_DIP);
-        wide.setViewLayoutWidth(R.id.widget_gauge, 40, TypedValue.COMPLEX_UNIT_DIP);
-        wide.setViewLayoutHeight(R.id.widget_gauge, 40, TypedValue.COMPLEX_UNIT_DIP);
         manager.updateAppWidget(ids, new RemoteViews(Map.of(
-                new SizeF(100, 42), narrow,
-                new SizeF(140, 42), base,
-                new SizeF(158, 48), wide)));
+                new SizeF(92, 42), sized(base, 42, 0),
+                new SizeF(110, 42), sized(base, 42, 30),
+                new SizeF(116, 50), sized(base, 50, 36),
+                new SizeF(140, 56), sized(base, 56, 42),
+                new SizeF(166, 62), sized(base, 62, 48))));
     }
 
-    /** Matches widget_track.xml. The ImageView supplies the day/night tint. */
-    private static Bitmap arc(double fraction) {
-        Bitmap mask = Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(mask);
-        canvas.scale(4, 4);
+    private static RemoteViews sized(RemoteViews source, int height, int diameter) {
+        RemoteViews views = new RemoteViews(source);
+        views.setViewLayoutHeight(R.id.widget_capsule, height, TypedValue.COMPLEX_UNIT_DIP);
+        if (diameter == 0) views.setViewVisibility(R.id.widget_gauge, View.GONE);
+        else {
+            views.setViewLayoutWidth(R.id.widget_gauge, diameter, TypedValue.COMPLEX_UNIT_DIP);
+            views.setViewLayoutHeight(R.id.widget_gauge, diameter, TypedValue.COMPLEX_UNIT_DIP);
+        }
+        return views;
+    }
+
+    /** Match the sample in widget_track.xml. Only the blue arc represents available data. */
+    private static Bitmap ring(Context context, Budget budget) {
+        Bitmap image = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(image);
+        canvas.scale(192f / 36, 192f / 36);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(4);
-        paint.setStrokeCap(Paint.Cap.ROUND);
-        if (fraction > 0) canvas.drawArc(3, 5, 33, 35, 135,
-                (float) (270 * fraction), false, paint);
-        return mask;
+        paint.setStrokeWidth(8);
+        paint.setColor(context.getColor(budget.overToday() ? R.color.widget_warning : R.color.widget_track));
+        canvas.drawCircle(18, 18, 14, paint);
+        paint.setShader(new LinearGradient(0, 0, 0, 36, context.getColor(R.color.widget_blue),
+                context.getColor(R.color.widget_cyan), Shader.TileMode.CLAMP));
+        canvas.drawArc(4, 4, 32, 32, -90, (float) (360 * budget.remainingFraction()), false, paint);
+        return image;
     }
 }

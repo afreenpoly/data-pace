@@ -2,6 +2,7 @@ package in.afreen.datapace;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.app.UiModeManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
@@ -38,6 +39,7 @@ public final class MainActivity extends Activity {
     private int generation;
     private boolean resumed;
     private PlanEditor editor;
+    private Dialog appearanceDialog;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -61,13 +63,28 @@ public final class MainActivity extends Activity {
         u.add(root,header(),0);
         content = u.column();
         u.add(root,content,0);
+        TextView widget = u.center(getString(R.string.widget_appearance),14,u.accent,600);
+        widget.setMinHeight(u.dp(48));
+        widget.setCompoundDrawables(u.drawable(R.drawable.ic_widget,u.accent,18),null,null,null);
+        widget.setCompoundDrawablePadding(u.dp(8));
+        widget.setPadding(u.dp(16),0,u.dp(16),0);
+        u.clickable(widget,u.tint,24,() -> showAppearance(null));
+        LinearLayout.LayoutParams appearance = new LinearLayout.LayoutParams(WRAP_CONTENT,WRAP_CONTENT);
+        appearance.gravity = Gravity.CENTER_HORIZONTAL;
+        appearance.topMargin = u.dp(8);
+        root.addView(widget,appearance);
         u.add(content,u.center("Reading your plan…",16,u.muted,500),92);
         setContentView(scroll);
         if (saved != null && saved.getBoolean("editing")) editPlan(saved);
+        if (saved != null && saved.containsKey("opacity")) showAppearance(saved.getInt("opacity"));
     }
 
     @Override protected void onSaveInstanceState(Bundle bundle) {
         if (editor != null) editor.saveState(bundle);
+        if (appearanceDialog != null && appearanceDialog.isShowing()) {
+            android.widget.SeekBar slider = appearanceDialog.findViewById(R.id.widget_opacity);
+            bundle.putInt("opacity",slider.getProgress());
+        }
         super.onSaveInstanceState(bundle);
     }
 
@@ -84,6 +101,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onDestroy() {
         if (editor != null) editor.dismiss();
+        if (appearanceDialog != null) appearanceDialog.dismiss();
         super.onDestroy();
     }
 
@@ -166,14 +184,20 @@ public final class MainActivity extends Activity {
         u.add(content,hero,20);
 
         LinearLayout numbers = u.row();
-        u.stretch(numbers,stat(Budget.mb(b.usedMb()),"Used today"));
+        boolean adjustedToday = !r.plan.daily && r.plan.balanceToday(r.now);
+        String usageLabel = adjustedToday ? "Used since " +
+                DateTimeFormatter.ofPattern("HH:mm",Locale.ENGLISH).withZone(Plan.ZONE).format(r.plan.balanceAt)
+                : "Used today";
+        u.stretch(numbers,stat(Budget.mb(b.usedMb()),usageLabel));
         View line = new View(this);
         line.setBackgroundColor(u.track);
         numbers.addView(line,u.dp(1),u.dp(34));
-        u.stretch(numbers,stat(Budget.mb(b.dailyMb()),"Daily budget"));
+        u.stretch(numbers,stat(Budget.mb(b.dailyMb()),r.plan.daily ? "Daily limit" : "Daily budget"));
         u.add(content,numbers,8);
 
-        if (empty) notice("No data left","The plan allowance is used up.",null,true);
+        if (r.plan.daily && b.daysLeft > 1)
+            notice("Tomorrow","Resets at midnight IST",Budget.data(b.tomorrowMb()),false);
+        else if (empty) notice("No data left","The plan allowance is used up.",null,true);
         else if (b.daysLeft == 1) notice("Last day","This plan ends at midnight IST.",null,false);
         else notice("Tomorrow","If you stop now",Budget.mb(b.tomorrowMb()),false);
 
@@ -181,7 +205,7 @@ public final class MainActivity extends Activity {
         plan.setPadding(u.dp(19),u.dp(8),u.dp(19),u.dp(18));
         plan.setBackground(u.shape(u.card,24));
         LinearLayout heading = u.row();
-        u.stretch(heading,u.text("Airtel",18,u.ink,650));
+        u.stretch(heading,u.text(r.plan.daily ? "Vi · Daily data" : "Vi · Total data",17,u.ink,650));
         TextView edit = u.center("Edit plan",14,u.accent,600);
         edit.setMinHeight(u.dp(48));
         edit.setCompoundDrawables(u.drawable(R.drawable.ic_edit,u.accent,16),null,null,null);
@@ -192,7 +216,8 @@ public final class MainActivity extends Activity {
         u.add(plan,heading,0);
         LinearLayout reserve = u.row();
         reserve.addView(u.text(Budget.data(b.planLeftMb()),23,u.ink,650));
-        u.stretch(reserve,u.text("  left of " + Budget.data(r.plan.totalMb),14,u.muted,400));
+        u.stretch(reserve,u.text("  left of " + Budget.data(r.plan.totalMb) +
+                (r.plan.daily ? " today" : ""),14,u.muted,400));
         u.add(plan,reserve,6);
         LinearLayout bar = u.row();
         bar.setWeightSum(1f);
@@ -253,7 +278,10 @@ public final class MainActivity extends Activity {
 
     private void about() {
         new AlertDialog.Builder(this).setTitle("About this estimate")
-            .setMessage("Android counts mobile downloads and uploads across all SIMs. Wi-Fi is excluded. Phone records can lag or be incomplete, and Airtel’s balance may differ.\n\nAt midnight in India, the remaining data is divided by the days left, including the new day. Using less today raises tomorrow’s budget.\n\nThe widget asks for updates every 30 minutes. Tap it to check again. No usage history leaves your phone.")
+            .setMessage("Android reports mobile downloads and uploads across all SIMs, excluding Wi-Fi. Data Pace asks for specific dates even if Settings shows the whole month. Records can lag or be incomplete.\n\n"
+                    + "If Vi shows a different balance, enter it in Edit plan. Only usage after that point reduces the balance.\n\n"
+                    + "Total data is spread across the remaining days, including today. Daily data resets at midnight IST with no carryover.\n\n"
+                    + "The widget requests updates every 30 minutes. Tap it to refresh. Your data stays on this phone.")
             .setPositiveButton("Got it",null).show();
     }
 
@@ -268,7 +296,7 @@ public final class MainActivity extends Activity {
             }
             case UPCOMING -> {
                 title = "Plan starts soon";
-                detail = "Your " + Budget.data(r.plan.totalMb) + " plan starts on " +
+                detail = "Your " + Budget.data(r.plan.totalMb) + (r.plan.daily ? "/day" : "") + " plan starts on " +
                         r.plan.start.format(DateTimeFormatter.ofPattern("d MMM yyyy 'at' HH:mm",Locale.ENGLISH)) + " IST.";
                 action = "Edit plan";
             }
@@ -285,7 +313,7 @@ public final class MainActivity extends Activity {
             }
             default -> {
                 title = "Couldn’t read usage";
-                detail = "Android didn’t return a usable mobile data reading. Check Usage access in Settings and try again.";
+                detail = "Check Usage access and try again. If Android’s history was reset, enter Vi’s current balance in Edit plan.";
                 action = "Try again";
                 click = () -> refresh(true);
             }
@@ -319,5 +347,10 @@ public final class MainActivity extends Activity {
         if (editor != null) return;
         editor = new PlanEditor(this,u,Tracker.plan(this),saved,() -> refresh(false),() -> editor=null);
         editor.show();
+    }
+
+    private void showAppearance(Integer progress) {
+        appearanceDialog = WidgetAppearance.show(this,progress);
+        appearanceDialog.setOnDismissListener(d -> appearanceDialog = null);
     }
 }

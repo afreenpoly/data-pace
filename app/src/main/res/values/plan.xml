@@ -1,4 +1,7 @@
 <resources>
-    <string name="invalid_plan">Enter 1–1,000,000 MB and 1–3,650 days.</string>
     <string name="plan_summary">%1$s/day to start  ·  Ends %2$s</string>
+    <string name="plan_daily_summary">%1$s GB/day  ·  Ends %2$s</string>
+    <string name="plan_today_summary">%1$s for today  ·  Ends %2$s</string>
+    <string name="plan_saved_summary">Saved balance  ·  Ends %1$s</string>
+    <string name="plan_keep">Keep %1$s GB set on %2$s</string>
 </resources>
