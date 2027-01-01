@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Pace • Interactive preview</title>
+<style>
+*{box-sizing:border-box}
+:root{
+ --page:#f6f8f4;--panel:#fffffff0;--w-ink:#17342c;--w-hint:#536d64;--w-track:#dee8e2;--w-tint:#e1f4ec;
+ --canvas:#F3F7F5;--paper:#fff;--ink:#132F28;--accent:#007961;--track:#DEECE7;--amber:#A54A08;--sub:#536B62;
+ --tint:#DCF3E9;--btn:#007961;--warning:#FDECDC;--onbtn:white;--circle:#ffffff9c;
+}
+:root.dark{
+ color-scheme:dark;--page:#101815;--panel:#1b2824ed;--w-ink:#e0f6ef;--w-hint:#aac3ba;--w-track:#334942;--w-tint:#253f36;
+ --canvas:#0E1614;--paper:#192523;--ink:#EEFAF5;--accent:#66E1BB;--track:#31433F;--amber:#FFB562;--sub:#ACC4BA;
+ --tint:#18392F;--btn:#66E1BB;--warning:#49301E;--onbtn:#002D22;--circle:#22483e;
+}
+body{margin:0;min-height:100vh;min-height:100svh;color:var(--w-ink);background:radial-gradient(ellipse at 26% 26%,var(--w-tint),transparent 62%),var(--page);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{border:none;background:none;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:.42em;font-weight:600}
+button[disabled],input[disabled]{cursor:default}
+button[disabled]{opacity:.45}
+button:not(:disabled):active{transform:scale(.975)}
+button:focus-visible,input:focus-visible,.screen:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+button, input{-webkit-tap-highlight-color:transparent}
+button{touch-action:manipulation}
+svg{display:block;flex:none}
+.ico{height:1.35em;width:1.35em;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linejoin:round;stroke-linecap:round}
+[hidden]{display:none!important}
+main{display:grid;grid-template-columns:clamp(320px,calc(45svh - 15px),min(394px,calc(94vw - 390px))) clamp(342px,39vw,410px);align-items:center;justify-content:center;gap:clamp(34px,6vw,91px);padding:24px}
+.phone{position:relative;border-radius:10.2% / 4.8%;border:2px solid #454d49;background:#090c0b;padding:2%;aspect-ratio:376/796;box-shadow:inset 0 0 0 1.5px #777f7c,inset 0 0 0 3px #151916,0 34px 52px -20px #0d312b45,0 9px 16px -7px #142b2966}
+.phone:after,.phone:before{content:"";display:block;position:absolute;left:calc(100% + 1px);background:linear-gradient(90deg,#2e322f,#89918d,#464b49);top:22%;width:4px;height:12%;border-radius:0 4px 4px 0}
+.phone:after{top:38%;height:6%}
+.screen{position:relative;height:100%;border-radius:8.5% / 3.94%;overflow:hidden;background:var(--canvas);color:var(--ink);container-type:inline-size;font-family:Roboto,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.phone-body{height:100%;display:flex;flex-direction:column;align-items:stretch;position:absolute;inset:0;padding:0 5.4cqw 1.55cqw}
+.status{display:flex;align-items:center;justify-content:space-between;height:9.7cqw;padding:0 .7cqw 0 1.5cqw;font-weight:600;font-size:3.6cqw;color:var(--ink)}
+.status svg{width:17.4cqw;height:auto}
+.lens{position:absolute;top:2.6cqw;left:50%;transform:translateX(-50%);border-radius:50%;width:3.9cqw;aspect-ratio:1;background:radial-gradient(ellipse at 46% 37%,#343e49,#14191e 18%,#050605 46%);box-shadow:inset 0 0 0 1px #101212}
+.appbar{display:flex;align-items:center;gap:2.25cqw;height:15.7cqw}
+.logo{color:var(--accent);width:8.6cqw;height:8.6cqw}
+h1{margin:0;margin-right:auto;font-weight:700;font-size:5.85cqw;letter-spacing:-.24cqw}
+.appbar button,.dismiss{font-size:4.45cqw;width:11.6cqw;height:11.6cqw;margin-left:-1.6cqw;border-radius:50%}
+.appbar button:last-child{margin-right:-2.5cqw}
+.appbar button:hover,.dismiss:hover,.edit:hover,.info:hover{background:var(--track)}
+.dial{width:68cqw;aspect-ratio:1;position:relative;margin:auto auto -4.3cqw}
+.gauge{width:100%;overflow:visible;display:block}
+.base,.accent-line{stroke-linecap:round;stroke-width:16;fill:none}
+.base{stroke:var(--track)}
+.accent-line{stroke:var(--accent)}
+.marks{stroke:var(--sub);stroke-width:1.25;opacity:.42}
+.inside{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1.4cqw;padding-top:2.1cqw;text-align:center}
+.reading-name{font-size:4.35cqw;font-weight:500;color:var(--sub)}
+.reading-amount{font-size:15cqw;font-weight:700;letter-spacing:-.8cqw;line-height:1.07}
+.reading-unit{color:var(--ink);font-size:4.7cqw;font-weight:600}
+.over .inside>*{color:var(--amber)}
+.over .dial .base{stroke:var(--warning)}
+.over .marks{stroke:var(--amber)}
+.split{display:grid;grid-template-columns:1fr 1px 1fr;place-items:center;position:relative}
+.split>div{text-align:center;display:grid;gap:1.2cqw}
+.split b{font-size:5.5cqw;letter-spacing:-.18cqw}
+.split small,.tagline,.plan-dates{font-size:3.65cqw;color:var(--sub)}
+.split i{background:var(--track);height:10.35cqw;width:1px}
+.forecast{background:var(--tint);display:flex;align-items:center;margin-top:auto;border-radius:5.55cqw;padding:4.1cqw;gap:3.1cqw}
+.forecast .badge{height:6cqw;width:6cqw;display:grid;place-items:center;color:var(--accent)}
+.badge svg{width:6cqw;height:6cqw;stroke-width:1.9}
+.empty .forecast{background:var(--warning)}.empty .badge svg{color:var(--amber)}
+.forecast b{font-size:4.15cqw;display:block;margin-bottom:.85cqw}
+.forecast strong{margin-left:auto;font-size:5.15cqw;color:var(--accent);letter-spacing:-.21cqw}
+.plan{margin-top:3.25cqw;border-radius:6.25cqw;background:var(--paper);padding:2.35cqw 5.15cqw 4.8cqw}
+.plan-head,.plan-dates{display:flex;align-items:center;justify-content:space-between}
+.plan-head b{font-size:4.9cqw;letter-spacing:-.12cqw}
+.edit{font-size:3.83cqw;color:var(--accent);height:11.2cqw;border-radius:6cqw;padding:0 2.25cqw;margin-right:-2.25cqw}
+.edit .ico{width:4.2cqw;height:4.2cqw}
+.total{color:var(--sub);font-size:4.08cqw;margin-top:2cqw}
+.total strong{color:var(--ink);font-size:6cqw;letter-spacing:-.15cqw}
+.bar{height:2.3cqw;background:var(--track);border-radius:5cqw;margin:3.12cqw 0}
+.bar i{display:block;width:100%;height:100%;background:var(--accent);border-radius:inherit}
+.info{display:flex;margin:auto auto;border-radius:8cqw;color:var(--sub);font-weight:400;font-size:3.53cqw;min-height:10.8cqw;padding:0 3cqw;gap:1.9cqw}
+.info .ico{width:4.28cqw;height:4.28cqw}
+.handle{width:31cqw;height:1.08cqw;border-radius:3cqw;background:var(--ink);opacity:.6;align-self:center}
+.toast{position:absolute;bottom:10cqw;align-self:center;font-size:3.88cqw;border-radius:6cqw;background:var(--ink);color:var(--canvas);padding:3.35cqw 5.4cqw;box-shadow:0 3px 18px #0a231822;pointer-events:none}
+.shade{display:flex;align-items:flex-end;background:#020e0b66;position:absolute;inset:0}
+.sheet{background:var(--paper);padding:3.25cqw 6.4cqw 8.2cqw;width:100%;border-radius:8cqw 8cqw 0 0;font-size:4.15cqw;max-height:95%;overflow-y:auto}
+.sheet-top{display:flex;align-items:center;justify-content:space-between}
+.sheet h2{margin:0;font-size:5.75cqw;letter-spacing:-.2cqw}
+.sheet p{line-height:1.5;color:var(--sub);margin:3.5cqw 0}
+.sheet p strong{color:var(--ink)}
+.sheet label{display:block;font-weight:600;margin-top:4.1cqw}
+.sheet input{width:100%;min-width:0;height:12cqw;margin-top:1.8cqw;padding:0 3cqw;background:var(--canvas);border-radius:3cqw;border:1px solid var(--track);font-weight:400}
+.sheet .row{display:grid;grid-template-columns:1fr 1fr;gap:2.3cqw;margin-top:2.5cqw}
+.sheet .row button{height:10.4cqw;border-radius:5.5cqw;border:1px solid var(--track);color:var(--sub)}
+.sheet .row button[aria-pressed=true]{background:var(--tint);color:var(--accent);border-color:var(--accent)}
+.sheet .primary{width:100%;height:13cqw;border-radius:8cqw;margin-top:2.4cqw}
+#plan-hint{font-size:3.9cqw}
+.showcase{display:grid;gap:22px;font-size:14px;min-width:0}
+.wall{position:relative;border-radius:28px;overflow:hidden;isolation:isolate;display:grid;justify-items:center;align-items:center;width:100%;aspect-ratio:2.05;box-shadow:0 7px 14px -8px #1a4d3a36,inset 0 0 0 1px #102d211c}
+.wall>svg{width:100%;height:100%;position:absolute;z-index:-1;inset:0}
+.widget{container-type:inline-size;display:block;width:60%;border-radius:26px;background:var(--paper);color:var(--ink);font-family:Roboto,"Segoe UI",Arial,sans-serif;font-weight:normal;text-align:left;box-shadow:0 6px 20px -3px #031f2140}
+.widget:focus-visible{outline-color:white}
+.widget-content{display:flex;align-items:center;gap:5cqw;padding:7.25cqw 7cqw}
+.widget .gauge{width:26.5cqw;transform:translateY(1.9cqw)}
+.widget .base,.widget .accent-line{stroke-width:23}
+.widget .marks{display:none}
+.widget small{font-size:5.92cqw;display:block;color:var(--sub);white-space:nowrap;margin-bottom:2.3cqw}
+.widget strong{font-size:10.35cqw;display:block;font-variant-numeric:tabular-nums;letter-spacing:-.4cqw;white-space:nowrap}
+.over .widget strong,.over .widget small{color:var(--amber)}
+.widget-caption{display:flex;align-items:center;justify-content:space-between;margin:11px 4px 0;font-size:13px;font-weight:500;color:var(--w-hint)}
+.widget-caption span{display:inline-flex;gap:7px;align-items:center}
+.sim{background:var(--panel);border:1px solid #61857824;border-radius:28px;padding:22px 25px;box-shadow:0 8px 28px -16px #102d221c}
+.sim-head,.line{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.sim-head{margin-bottom:14px}
+.sim-head h2{margin:0;font-size:22px;letter-spacing:-.8px;font-weight:650}
+.sim-head button{border-radius:22px;padding:8px;margin-right:-8px;color:var(--accent);font-size:13px}
+.sim-head button:hover{background:var(--w-tint)}
+.line{font-size:14px;font-weight:500;line-height:1.42}
+.line output{font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.line .segments{display:flex;padding:3px;gap:2px;background:var(--canvas);border-radius:20px}
+.segments button{padding:7px 14px;border-radius:18px;font-size:13px;color:var(--w-hint)}
+.segments button[aria-pressed=true]{background:var(--btn);color:var(--onbtn)}
+.line .segments button:hover:not([aria-pressed=true]){background:var(--w-tint)}
+.control{margin-top:17px}
+.control input{appearance:none;-webkit-appearance:none;background:transparent;display:block;width:100%;height:26px;margin:4px 0 0;border-radius:20px;--range:linear-gradient(90deg,var(--accent) var(--fraction),var(--w-track) var(--fraction));cursor:pointer}
+.control input::-webkit-slider-runnable-track{height:6px;background:var(--range);border-radius:20px}
+.control input::-moz-range-track{height:6px;background:var(--range);border-radius:20px}
+.control input::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;background:var(--btn);border-radius:50%;border:2.5px solid var(--paper);height:19px;width:19px;box-shadow:0 0 0 1px #0d53342a,0 2px 4px #1b382a22;margin-top:-6.5px}
+.control input::-moz-range-thumb{background:var(--btn);border-radius:50%;border:2.5px solid var(--paper);height:14px;width:14px;box-shadow:0 0 0 1px #0d53342a,0 2px 4px #1b382a22}
+.control:has(input:disabled){opacity:.55}
+.control input:disabled{cursor:default}
+.primary{background:var(--btn);color:var(--onbtn);border-radius:26px;font-weight:600}
+.primary:not(:disabled):hover{filter:brightness(1.09)}
+.day-actions{border-top:1px solid var(--w-track);margin-top:17px;padding-top:18px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.day-actions>div{display:grid;gap:3px}
+.day-actions small{color:var(--w-hint);font-size:12px}
+.day-actions button{padding:12px 16px;font-size:14px;white-space:nowrap}
+.day-actions svg{width:17px;height:17px}
+.note{color:var(--w-hint);font-size:12.5px;text-align:center;line-height:1.5;margin:-8px 0 0}
+@keyframes twist{to{transform:rotate(360deg)}}
+@keyframes flashtint{30%{background-color:var(--tint)}}
+@keyframes rise{from{transform:translateY(8%);opacity:.25}}
+@media(prefers-reduced-motion:no-preference){
+ .widget,.primary,button{transition:transform .15s,filter .15s}
+ .spin svg{animation:twist .48s ease-in-out}
+ .highlight{animation:flashtint .75s ease-in-out}
+ .sheet{animation:rise .21s ease-out}
+}
+@media(max-width:760px){
+ main{grid-template-columns:min(100%,390px);gap:29px;padding:18px 16px 28px;width:100%}
+ .phone{width:min(100%,max(308px,43svh));justify-self:center}
+ .sim{padding:18px 19px}
+ .showcase{gap:18px}
+ .widget{border-radius:6vw}
+}
+@media(max-width:350px){.sim{padding:15px}.sim-head h2{font-size:19px}.day-actions button{padding:11px}.segments button{padding:7px 10px}}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+ <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+ <symbol id="moon" viewBox="0 0 24 24"><path d="M20.8 14A9 9 0 1 1 10 3.2 8 8 0 0 0 20.8 14Z"/></symbol>
+ <symbol id="refresh" viewBox="0 0 24 24"><path d="M20.5 10a8.5 8.5 0 1 0-.7 6M20.5 4.7V10H15"/></symbol>
+ <symbol id="pen" viewBox="0 0 24 24"><path d="m4.2 15.6 12-12a2.25 2.25 0 0 1 3.2 0l1 1a2.25 2.25 0 0 1 0 3.2l-12 12L3 21Z M14.5 5.5l4 4"/></symbol>
+ <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.3"/></symbol>
+ <symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+ <symbol id="undo" viewBox="0 0 24 24"><path d="M3.5 10a8.5 8.5 0 1 1 .7 6M3.5 4.7V10H9"/></symbol>
+ <symbol id="forward" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+ <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M3 12h18m-9 0v8"/></symbol>
+</defs></svg>
+<main>
+ <section class="phone" aria-label="Data Pace app preview">
+ <div class="screen" tabindex="-1" id="screen">
+  <div class="phone-body" id="phone-body">
+   <div class="status" aria-hidden="true">
+    <span class="clock">14:08</span><span class="lens"></span>
+    <svg viewBox="0 0 66 16" fill="currentColor"><path d="M1 5q8-7 16 0L9 14Z"/><path d="M21 14 33 2v12Z"/><rect x="38" y="2" width="26" height="12" rx="6"/><text x="51" y="11.5" fill="var(--canvas)" text-anchor="middle" font-weight="700" font-size="10">82</text></svg>
+   </div>
+   <header class="appbar">
+    <svg class="logo" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="17" fill="currentColor"/><path d="M9.8 23.6a10 10 0 1 1 14.4 0" stroke="var(--canvas)" stroke-width="3.1" fill="none" stroke-linecap="round"/><circle cx="17" cy="17" r="2.4" fill="var(--canvas)"/><path d="m17 17 5-5" stroke="var(--canvas)" stroke-width="2.45" stroke-linecap="round"/></svg>
+    <h1>Data Pace</h1>
+    <button id="theme" aria-label="Use dark mode" title="Use dark mode"><svg class="ico"><use href="#moon"/></svg></button>
+    <button id="refresh-button" aria-label="Refresh simulated usage" title="Refresh simulated usage"><svg class="ico"><use href="#refresh"/></svg></button>
+   </header>
+   <div class="dial">
+    <div class="inside">
+     <span class="reading-name">Left today</span>
+     <span id="left" class="reading-amount">33.33</span>
+     <span class="reading-unit">MB</span>
+    </div>
+   </div>
+   <div class="split">
+    <div><b id="used">50 MB</b><small>Used today</small></div><i></i>
+    <div><b id="budget">83.33 MB</b><small>Daily budget</small></div>
+   </div>
+   <div class="forecast">
+    <span class="badge"><svg class="ico" viewBox="0 0 24 24"><path d="M4 19V13Q4 9 9 9H20M15 4L20 9L15 14"/><use href="#info" style="display:none"/></svg></span>
+    <div><b id="forecast-title">Tomorrow</b><div class="tagline" id="forecast-sub">If you stop now</div></div>
+    <strong id="tomorrow">83.73 MB</strong>
+   </div>
+   <section class="plan" aria-label="Recharge plan">
+    <div class="plan-head"><b>Airtel</b><button class="edit" id="edit"><svg class="ico"><use href="#pen"/></svg>Edit plan</button></div>
+    <div class="total"><strong id="remaining">6.95 GB</strong> left of <span id="allowance">7 GB</span></div>
+    <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+    <div class="plan-dates"><span id="day-count">Day 1 of 84</span><span id="end">Ends 25 Mar</span></div>
+   </section>
+   <button class="info" id="more"><span>All SIMs · Updated <span class="clock">14:08</span></span><svg class="ico"><use href="#info"/></svg></button>
+   <div class="handle"></div>
+   <div class="toast" id="toast" role="status" hidden></div>
+  </div>
+  <div class="shade" id="shade" hidden>
+   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="sheet-top"><h2 id="sheet-title">Edit plan</h2><button class="dismiss" aria-label="Close"><svg class="ico"><use href="#x"/></svg></button></div>
+    <form id="plan-form">
+     <label>Total data (MB)<input type="number" required step="1" min="1" max="1000000" id="edit-total" inputmode="numeric"></label>
+     <div class="row"><button type="button" data-total="6000">6 GB</button><button type="button" data-total="7000">7 GB</button></div>
+     <label>Validity (days)<input type="number" required step="1" min="1" max="3650" id="edit-days" inputmode="numeric"></label>
+     <label>Recharge date<input type="date" required min="1900-01-01" max="9990-12-31" id="edit-date"></label>
+     <label>Recharge time (IST)<input type="time" required id="edit-time"></label>
+     <p id="plan-hint"></p>
+     <button class="primary" type="submit">Save plan</button>
+    </form>
+    <div id="about" hidden>
+     <p><strong>Daily budget</strong><br>At midnight in India, Data Pace divides your remaining data by the days left, including today. Unused data increases future budgets. Going over reduces them.</p>
+     <p><strong>Tomorrow</strong><br>This estimate assumes you use no more mobile data today. The last day uses the whole remaining balance.</p>
+     <p><strong>Usage</strong><br>The Android app estimates mobile data across all SIMs. It excludes Wi-Fi. Your carrier’s balance may differ. This preview uses sample values only.</p>
+     <p>1 GB = 1,000 MB</p>
+     <button class="primary" id="got-it">Got it</button>
+    </div>
+   </div>
+  </div>
+ </div>
+ </section>
+ <aside class="showcase" id="showcase" aria-label="Widget and simulation">
+  <section aria-label="Home screen widget">
+   <div class="wall">
+    <svg viewBox="0 0 820 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+     <defs>
+      <linearGradient id="sky" x1="0" x2="1" y1="0" y2=".7"><stop stop-color="#daecd5"/><stop offset=".44" stop-color="#97cdb6"/><stop offset="1" stop-color="#387d70"/></linearGradient>
+      <linearGradient id="leaf1" x1="0" y1="0" x2=".94" y2=".72"><stop stop-color="#c5ecc3"/><stop offset=".31" stop-color="#80c7a5"/><stop offset=".64" stop-color="#237862"/><stop offset="1" stop-color="#053f3b"/></linearGradient>
+      <linearGradient id="leaf2" x1="0" y1=".3" x2=".83" y2=".74"><stop stop-color="#064d40"/><stop offset=".45" stop-color="#248470"/><stop offset=".84" stop-color="#81d0a9"/><stop offset="1" stop-color="#b8e0b2"/></linearGradient>
+      <linearGradient id="leaf3" x1=".05" y1=".97" x2=".9" y2=".22"><stop stop-color="#093834"/><stop offset=".6" stop-color="#147560"/><stop offset="1" stop-color="#56b794"/></linearGradient>
+      <linearGradient id="leaf4" x1=".65" x2="1" y1="0" y2=".88"><stop stop-color="#0b473f"/><stop offset=".7" stop-color="#218c74"/><stop offset="1" stop-color="#62b492"/></linearGradient>
+      <radialGradient id="shine"><stop stop-color="#ffffc8" stop-opacity=".6"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+      <filter id="texture"><feTurbulence type="fractalNoise" baseFrequency=".64" numOctaves="3" stitchTiles="stitch"/></filter>
+     </defs>
+     <rect width="820" height="400" fill="url(#sky)"/>
+     <ellipse cx="98" cy="-2" rx="402" ry="272" fill="url(#shine)"/>
+     <path d="M475-35C282 4 248 122-24 166v278h887V-40Z" fill="url(#leaf1)" stroke="#ecffce" stroke-opacity=".58"/>
+     <path d="M668-26C547 64 418 12 283 105 168 184 122 325-50 339v90h915V-40Z" fill="url(#leaf3)"/>
+     <path d="M-40 399C126 415 161 353 246 267 393 118 514 187 640 32q79-92 237-58v467H-40Z" fill="url(#leaf2)" stroke="#ccf9c6" stroke-opacity=".5"/>
+     <path d="M904 39C711 4 649 206 540 290 446 362 325 314 204 434h700Z" fill="url(#leaf3)" stroke="#e8ffbf" stroke-opacity=".65"/>
+     <path d="M850 135C695 210 722 361 502 421h385Z" fill="url(#leaf4)"/>
+     <rect width="820" height="400" opacity=".11" filter="url(#texture)" style="mix-blend-mode:soft-light"/>
+    </svg>
+    <button class="widget" id="widget" title="Open Data Pace">
+     <span class="widget-content"><span><small><span class="reading-name-widget">Left today</span> · <span class="clock">14:08</span></small><strong id="widget-amount">33.33 MB</strong></span></span>
+    </button>
+   </div>
+   <div class="widget-caption"><span><svg class="ico"><use href="#grid"/></svg>Home screen widget</span><span>2 × 1</span></div>
+  </section>
+  <section class="sim" aria-label="Simulate data consumption">
+   <div class="sim-head"><h2>Simulate usage</h2><button id="reset"><svg class="ico"><use href="#undo"/></svg>Reset</button></div>
+   <div class="line"><span id="plan-control-label">Plan data</span><div class="segments" role="group" aria-label="Plan size"><button data-total="6000">6 GB</button><button data-total="7000">7 GB</button></div></div>
+   <div class="control">
+    <div class="line"><label for="today">Used today</label><output id="today-out" for="today">50 MB</output></div>
+    <input id="today" type="range" min="0" max="150" step="1" value="50">
+   </div>
+   <div class="control">
+    <div class="line"><label for="before">Used before today</label><output id="before-out" for="before">0 MB</output></div>
+    <input id="before" type="range" min="0" max="7000" step="1" value="0" disabled>
+   </div>
+   <div class="control">
+    <div class="line"><label for="day">Plan day</label><output id="day-out" for="day">1 of 84</output></div>
+    <input id="day" type="range" min="1" max="84" step="1" value="1">
+   </div>
+   <div class="day-actions"><div><b id="sim-date">1 Jan 2027</b><small><span class="clock">14:08</span> IST</small></div><button class="primary" id="next">Next day <svg class="ico"><use href="#forward"/></svg></button></div>
+  </section>
+  <p class="note">Interactive preview only. No phone data is read or saved.</p>
+ </aside>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const all = selector => Array.from(document.querySelectorAll(selector));
+const initial = () => ({total:7000, days:84, day:1, today:50, before:0, start:'2027-01-01', time:'00:00', clock:'14:08'});
+let s = initial();
+const fmt = new Intl.NumberFormat('en-IN',{maximumFractionDigits:2,useGrouping:false});
+const integer = new Intl.NumberFormat('en-IN',{maximumFractionDigits:0});
+const val = n => fmt.format(n);
+const mb = n => val(n)+' MB';
+const planUnits = n => n>=1000 ? val(n/1000)+' GB' : mb(n);
+const dateText = (start,offset,year=false) => {
+ // Calendar day arithmetic in IST. Fixed offset avoids local timezone and DST shifts.
+ const date = new Date(Date.parse(start+'T00:00:00+05:30')+offset*86400000);
+ return date.toLocaleDateString('en-GB',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',...(year?{year:'numeric'}:{})});
+};
+const text=(id,t)=>{$(id).textContent=t};
+const setMaxFont=(el,defaultSize,allowedLength)=>{el.style.fontSize=(defaultSize*Math.min(1,allowedLength/el.textContent.length))+'cqw'};
+const point = (p,r=110) => {
+ const t = (135 + p*270)*Math.PI/180;
+ return [(120 + r*Math.cos(t)).toFixed(4),(120 + r*Math.sin(t)).toFixed(4)];
+};
+const arc = p => 'M'+point(0)+' A110 110 0 '+(p>2/3?1:0)+' 1 '+point(p);
+function drawGauges(){
+ const marks = Array.from({length:37},(_,i)=>'M'+point(i/36,94)+' L'+point(i/36,i%6===0?87:91)).join(' ');
+ for (const target of all('.dial,.widget-content')) {
+  target.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" class="gauge" viewBox="0 0 240 240"><path class="base" d="'+arc(1)+'"/><path class="marks" d="'+marks+'"/><path class="accent-line"/><circle fill="var(--onbtn)" r="'+(target.classList.contains('dial')?'3.4':'5.3')+'"/></svg>');
+ }
+}
+function updateGauge(ratio){
+ for(const svg of all('.gauge')){
+  const line=svg.querySelector('.accent-line'), dot=svg.querySelector('circle');
+  line.style.display=dot.style.display=ratio>0?'':'none';
+  line.setAttribute('d',arc(ratio));
+  const [x,y]=point(ratio);dot.setAttribute('cx',x);dot.setAttribute('cy',y);
+ }
+}
+function range(id,value,max,accessibleText,disabled=false){
+ const input=$(id),min=Number(input.min);
+ input.max=max;input.value=value;input.disabled=disabled||max===min;
+ input.style.setProperty('--fraction',(max===min?0:(value-min)*100/(max-min))+'%');
+ input.setAttribute('aria-valuetext',accessibleText);
+ text(id+'-out',accessibleText);
+}
+function render(){
+ const daysLeft=s.days-s.day+1, available=Math.max(0,s.total-s.before), budget=available/daysLeft;
+ const difference=budget-s.today,remaining=Math.max(0,available-s.today);
+ const empty=remaining<=0,over=empty||difference<0,label=difference<0?'Over today':empty?'Plan empty':'Left today';
+ const amount=Math.abs(difference), number=amount>0&&amount<0.005?'<0.01':val(amount);
+ document.body.classList.toggle('over',over);
+ all('.reading-name,.reading-name-widget').forEach(el=>el.textContent=label);
+ all('.clock').forEach(el=>el.textContent=s.clock);
+ text('left',number);text('widget-amount',number+' MB');
+ setMaxFont($('left'),15,5.5);setMaxFont($('widget-amount'),10.35,8.5);
+ updateGauge(budget>0?Math.max(0,difference/budget):0);
+ text('used',mb(s.today));text('budget',mb(budget));
+ setMaxFont($('budget'),5.5,9.5);setMaxFont($('used'),5.5,9.5);
+ document.body.classList.toggle('empty',empty);
+ const forecast=daysLeft>1&&!empty;
+ document.querySelector('.badge path').style.display=forecast?'':'none';
+ document.querySelector('.badge use').style.display=forecast?'none':'';
+ text('forecast-title',empty?'No data left':forecast?'Tomorrow':'Last day');
+ text('forecast-sub',empty?'The plan allowance is used up.':forecast?'If you stop now':'This plan ends at midnight IST.');
+ text('tomorrow',forecast?mb(remaining/(daysLeft-1)):'');
+ setMaxFont($('tomorrow'),5.15,9);
+ text('remaining',planUnits(remaining));text('allowance',planUnits(s.total));
+ $('bar').style.width=100*remaining/s.total+'%';
+ text('day-count','Day '+s.day+' of '+s.days);const endDate=dateText(s.start,s.days-1,true);
+ text('end','Ends '+(endDate.slice(-4)===dateText(s.start,s.day-1,true).slice(-4)?dateText(s.start,s.days-1):endDate));
+ all('.segments button').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.total)===s.total));
+ text('plan-control-label',[6000,7000].includes(s.total)?'Plan data':planUnits(s.total)+' plan');
+ const maxToday=Math.max(10,s.today,Math.ceil(2*budget/10)*10);
+ range('today',s.today,maxToday,integer.format(s.today)+' MB');
+ range('before',s.before,s.total,integer.format(s.before)+' MB',s.day===1);
+ $('before').parentElement.title=s.day===1?'Advance to day 2 to adjust earlier usage.':'';
+ range('day',s.day,s.days,s.day+' of '+s.days);
+ text('sim-date',dateText(s.start,s.day-1,true));
+ $('next').disabled=daysLeft===1;
+}
+function moveDay(day){
+ if(day===s.day)return;
+ if(day>s.day){
+  s.before=Math.min(s.total,s.before+s.today);
+  s.today=0;
+ }else if(day===1){s.before=0;}
+ s.day=day;s.clock=s.day===1&&s.time>'14:08'?s.time:'14:08';render();
+}
+$('today').oninput = e=>{s.today=+e.target.value;render()};
+$('before').oninput = e=>{s.before=+e.target.value;render()};
+$('day').oninput=e=>moveDay(+e.target.value);
+$('next').onclick=()=>moveDay(Math.min(s.day+1,s.days));
+$('reset').onclick=()=>{s=initial();render()};
+all('.segments button').forEach(b=>b.onclick=()=>{s.total=Number(b.dataset.total);s.before=Math.min(s.before,s.total);render()});
+$('theme').onclick=()=>{
+ const dark=document.documentElement.classList.toggle('dark');
+ $('theme').querySelector('use').setAttribute('href',dark?'#sun':'#moon');
+ $('theme').title=dark?'Use light mode':'Use dark mode';
+ $('theme').setAttribute('aria-label',$('theme').title);
+};
+function animate(el,cls){el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls)}
+let toastTimer;
+$('refresh-button').onclick=()=>{
+ const [hr,mn]=s.clock.split(':').map(Number),minutes=Math.min(1439,hr*60+mn+1);
+ s.clock=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':');
+ render();animate($('refresh-button'),'spin');
+ text('toast','Simulation refreshed');$('toast').hidden=false;clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>{$('toast').hidden=true},1300);
+};
+$('widget').onclick=()=>{
+ $('screen').focus({preventScroll:true});$('screen').scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});animate($('screen'),'highlight');
+};
+let previousFocus;
+function previewPlan(){
+ const total=+$('edit-total').value,days=+$('edit-days').value,start=$('edit-date').value;
+ all('.row button').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.total)===total));
+ text('plan-hint',$('plan-form').checkValidity()?'Ends '+dateText(start,days-1,true)+' · '+mb(total/days)+'/day':'Enter a valid plan and recharge time.');
+}
+function openSheet(edit){
+ previousFocus=document.activeElement;
+ $('shade').hidden=false;$('phone-body').inert=true;$('showcase').inert=true;
+ text('sheet-title',edit?'Edit plan':'How it works');
+ $('plan-form').hidden=!edit;$('about').hidden=edit;
+ if(edit){
+  $('edit-total').value=s.total;$('edit-days').value=s.days;$('edit-date').value=s.start;$('edit-time').value=s.time;
+  previewPlan();
+ }
+ document.querySelector('.dismiss').focus({preventScroll:true});
+}
+function closeSheet(){
+ $('shade').hidden=true;$('phone-body').inert=false;$('showcase').inert=false;
+ previousFocus?.focus({preventScroll:true});
+}
+$('edit').onclick=()=>openSheet(true);
+$('more').onclick=()=>openSheet(false);
+document.querySelector('.dismiss').onclick=$('got-it').onclick=closeSheet;
+$('shade').onclick=e=>{if(e.target===$('shade'))closeSheet()};
+document.addEventListener('keydown',e=>{
+ if($('shade').hidden)return;
+ if(e.key==='Escape'){closeSheet();return}
+ if(e.key==='Tab'){
+  const elements=all('.sheet button,.sheet input').filter(el=>el.getClientRects().length>0);
+  const first=elements[0],last=elements[elements.length-1];
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+ }
+});
+all('.row button').forEach(b=>b.onclick=()=>{$('edit-total').value=b.dataset.total;previewPlan()});
+$('plan-form').oninput=previewPlan;
+$('plan-form').onsubmit=e=>{
+ e.preventDefault();s.total=+$('edit-total').value;s.days=+$('edit-days').value;
+ s.start=$('edit-date').value;s.time=$('edit-time').value;
+ s.day=Math.min(s.day,s.days);s.before=s.day===1?0:Math.min(s.before,s.total);
+ if(s.day===1&&s.clock<s.time)s.clock=s.time;
+ closeSheet();render();
+};
+drawGauges();render();
+</script>
+</body>
+</html>

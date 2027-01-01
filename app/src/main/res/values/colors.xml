@@ -1,0 +1,12 @@
+<resources>
+    <color name="canvas">#F3F7F5</color>
+    <color name="card">#FFFFFF</color>
+    <color name="ink">#132F28</color>
+    <color name="muted">#536B62</color>
+    <color name="accent">#007961</color>
+    <color name="track">#DEECE7</color>
+    <color name="tint">#DCF3E9</color>
+    <color name="amber">#A54A08</color>
+    <color name="warning">#FDECDC</color>
+    <color name="on_accent">#FFFFFF</color>
+</resources>

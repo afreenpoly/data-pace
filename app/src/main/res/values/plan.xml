@@ -1,0 +1,4 @@
+<resources>
+    <string name="invalid_plan">Enter 1–1,000,000 MB and 1–3,650 days.</string>
+    <string name="plan_summary">%1$s/day to start  ·  Ends %2$s</string>
+</resources>

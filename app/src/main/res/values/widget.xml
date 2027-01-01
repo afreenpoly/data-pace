@@ -1,0 +1,21 @@
+<resources>
+    <color name="widget_surface">#FFFFFF</color>
+    <color name="widget_ink">#132F28</color>
+    <color name="widget_mint">#007961</color>
+    <color name="widget_track">#DEECE7</color>
+    <color name="widget_warning">#A54A08</color>
+
+    <string name="widget_description">Mobile data left in today’s budget. Tap to refresh in Data Pace.</string>
+    <string name="widget_left">Left today</string>
+    <string name="widget_over">Over today</string>
+    <string name="widget_empty">Plan empty</string>
+    <string name="widget_label_time">%1$s · %2$s</string>
+    <string name="widget_placeholder">— MB</string>
+    <string name="widget_data">Mobile data</string>
+    <string name="widget_no_plan">Set up plan</string>
+    <string name="widget_upcoming">Upcoming</string>
+    <string name="widget_expired">Plan ended</string>
+    <string name="widget_denied">Allow access</string>
+    <string name="widget_error">Tap to retry</string>
+    <string name="widget_accessibility">%1$s, %2$s. Tap to open Data Pace.</string>
+</resources>
